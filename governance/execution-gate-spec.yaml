@@ -1,0 +1,292 @@
+# Execution Gate Specification
+# SaaS Governance Specification v1.0.0
+#
+# The Execution Gate is the MANDATORY enforcement point for all capability invocations.
+# NO capability may be exercised without passing through the Execution Gate.
+#
+# This specification is IMMUTABLE.
+
+schema_version: "1.0.0"
+spec_type: execution-gate
+last_updated: "2026-01-09"
+status: FINAL
+
+# ─────────────────────────────────────────────────────────────
+# EXECUTION GATE CONTRACT
+# ─────────────────────────────────────────────────────────────
+
+contract:
+  name: "ExecutionGate"
+  version: "1.0.0"
+  description: "Mandatory enforcement point for all capability invocations"
+  
+  # The gate MUST be the single entry point
+  enforcement_model: mandatory
+  bypass_allowed: false
+  
+  # Failure mode: fail-closed (deny on any error)
+  failure_mode: fail_closed
+
+# ─────────────────────────────────────────────────────────────
+# GATE PHASES
+# ─────────────────────────────────────────────────────────────
+
+phases:
+  # Phase 1: Identify the capability being invoked
+  - name: capability_resolution
+    order: 1
+    required: true
+    description: "Resolve and validate the requested capability"
+    actions:
+      - validate_capability_id_format
+      - lookup_capability_in_registry
+      - verify_capability_status_active
+    failure_action: deny
+    failure_code: "CAPABILITY_INVALID"
+    
+  # Phase 2: Verify authorization
+  - name: authorization_check
+    order: 2
+    required: true
+    description: "Verify the actor is authorized to invoke the capability"
+    actions:
+      - identify_actor
+      - load_delegation_chain
+      - verify_delegation_validity
+      - check_preconditions
+    failure_action: deny
+    failure_code: "AUTHORIZATION_DENIED"
+    
+  # Phase 3: Check billing eligibility
+  - name: billing_check
+    order: 3
+    required: true
+    description: "Verify billing eligibility (orthogonal to authorization)"
+    actions:
+      - check_if_capability_is_billable
+      - load_actor_billing_plan
+      - check_quota_remaining
+      - determine_metering_required
+    failure_action: deny_or_throttle
+    failure_code: "BILLING_EXCEEDED"
+    
+  # Phase 4: Execute with audit
+  - name: execution
+    order: 4
+    required: true
+    description: "Execute the capability and record audit trail"
+    actions:
+      - create_execution_context
+      - invoke_capability_handler
+      - verify_postconditions
+      - record_audit_event
+    failure_action: rollback_and_deny
+    failure_code: "EXECUTION_FAILED"
+    
+  # Phase 5: Meter usage
+  - name: metering
+    order: 5
+    required: true
+    description: "Record usage for billing purposes"
+    actions:
+      - increment_usage_counter
+      - update_quota_tracking
+      - emit_billing_event
+    failure_action: log_and_continue
+    failure_code: "METERING_WARNING"
+
+# ─────────────────────────────────────────────────────────────
+# INPUT CONTRACT
+# ─────────────────────────────────────────────────────────────
+
+input:
+  required:
+    - name: capability_id
+      type: string
+      format: "urn:saas:capability:*"
+      description: "The capability URN being invoked"
+      
+    - name: actor
+      type: object
+      description: "The actor attempting to invoke the capability"
+      properties:
+        id:
+          type: string
+          required: true
+        type:
+          type: enum
+          values: [user, service, system]
+          required: true
+        authentication_context:
+          type: object
+          required: true
+          
+    - name: invocation_context
+      type: object
+      description: "Context for the capability invocation"
+      properties:
+        timestamp:
+          type: datetime
+          required: true
+        correlation_id:
+          type: string
+          required: true
+        source:
+          type: string
+          required: true
+          
+  optional:
+    - name: parameters
+      type: object
+      description: "Capability-specific parameters"
+      
+    - name: delegation_token
+      type: string
+      description: "Token proving delegation chain"
+
+# ─────────────────────────────────────────────────────────────
+# OUTPUT CONTRACT
+# ─────────────────────────────────────────────────────────────
+
+output:
+  success:
+    - name: execution_id
+      type: string
+      description: "Unique identifier for this execution"
+      
+    - name: result
+      type: object
+      description: "Result of capability execution"
+      
+    - name: audit_ref
+      type: string
+      description: "Reference to audit log entry"
+      
+    - name: metering
+      type: object
+      description: "Metering information"
+      properties:
+        metered: boolean
+        units_consumed: number
+        quota_remaining: number
+        
+  failure:
+    - name: error_code
+      type: string
+      description: "Machine-readable error code"
+      
+    - name: error_phase
+      type: string
+      description: "Phase where failure occurred"
+      
+    - name: error_message
+      type: string
+      description: "Human-readable error message"
+      
+    - name: audit_ref
+      type: string
+      description: "Reference to audit log entry (failures are also logged)"
+
+# ─────────────────────────────────────────────────────────────
+# ENFORCEMENT RULES
+# ─────────────────────────────────────────────────────────────
+
+enforcement:
+  # All invocations MUST pass through the gate
+  mandatory_for_all_capabilities: true
+  
+  # No exceptions, even for system operations
+  system_bypass_allowed: false
+  
+  # Emergency override requires multi-party authorization
+  emergency_override:
+    enabled: true
+    required_approvers: 2
+    approver_roles: [governance_council, security_officer]
+    audit_level: critical
+    
+  # Rate limiting at the gate level
+  rate_limiting:
+    enabled: true
+    default_rate: 1000  # requests per minute
+    burst_allowance: 100
+    
+  # Timeout for gate operations
+  timeout_ms: 5000
+  
+  # Circuit breaker configuration
+  circuit_breaker:
+    enabled: true
+    failure_threshold: 5
+    reset_timeout_ms: 30000
+
+# ─────────────────────────────────────────────────────────────
+# AUDIT REQUIREMENTS
+# ─────────────────────────────────────────────────────────────
+
+audit:
+  # Every gate invocation MUST be logged
+  log_all_invocations: true
+  
+  # Include these fields in every audit entry
+  required_fields:
+    - execution_id
+    - timestamp
+    - capability_id
+    - actor_id
+    - actor_type
+    - result
+    - duration_ms
+    - correlation_id
+    
+  # Additional fields for failures
+  failure_fields:
+    - error_code
+    - error_phase
+    - error_details
+    
+  # Audit log is immutable
+  immutable: true
+  
+  # Retention policy
+  retention_days: 2555  # 7 years
+
+# ─────────────────────────────────────────────────────────────
+# IMPLEMENTATION REQUIREMENTS
+# ─────────────────────────────────────────────────────────────
+
+implementation:
+  # The ExecutionGate class must implement this interface
+  required_methods:
+    - name: execute
+      description: "Main entry point for capability execution"
+      async: true
+      
+    - name: validateCapability
+      description: "Validate capability exists and is active"
+      async: true
+      
+    - name: checkAuthorization
+      description: "Verify actor authorization"
+      async: true
+      
+    - name: checkBilling
+      description: "Verify billing eligibility"
+      async: true
+      
+    - name: recordAudit
+      description: "Record audit trail"
+      async: true
+      
+    - name: meterUsage
+      description: "Record usage for billing"
+      async: true
+      
+  # The gate must be stateless
+  stateless: true
+  
+  # The gate must be idempotent for reads
+  idempotent_reads: true
+  
+  # The gate must support distributed tracing
+  distributed_tracing: true

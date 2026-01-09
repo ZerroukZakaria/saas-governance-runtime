@@ -1,0 +1,153 @@
+# ════════════════════════════════════════════════════════════════════════════
+# MCP PROMPT PACK 3: AUTHORIZATION
+# SaaS Governance Specification v1.0.0
+# ════════════════════════════════════════════════════════════════════════════
+#
+# PURPOSE: Authorization model and delegation rules
+# AUTHORITY: SaaS Governance Council
+# DEPENDS ON: prompt-pack-0-governance.txt, prompt-pack-1-capability.txt
+#
+# ════════════════════════════════════════════════════════════════════════════
+
+[AUTHORIZATION PRINCIPLE]
+
+CRITICAL: Authorization is DELEGATION, not existence.
+
+This means:
+- Capability existence does NOT grant access
+- Access requires EXPLICIT delegation
+- Delegation chains must be VALID and TRACEABLE
+- Implicit access is a VIOLATION
+
+[DELEGATION MODEL]
+
+PRINCIPALS:
+Entities that can hold and delegate capabilities:
+- Users: Human actors
+- Services: System components
+- Organizations: Groups of users
+- Roles: Named permission sets
+
+ACTORS:
+Entities attempting to exercise capabilities:
+- Any principal attempting an operation
+- Identified by authentication context
+- Subject to authorization checks
+
+[DELEGATION CHAIN]
+
+A delegation chain traces capability access from root authority to actor.
+
+STRUCTURE:
+```
+[Root Authority]
+       │
+       ▼ (delegates to)
+[Organization]
+       │
+       ▼ (delegates to)
+[Role]
+       │
+       ▼ (delegates to)
+[User/Actor]
+```
+
+VALIDITY RULES:
+1. Every link must be explicitly created
+2. Delegator must hold the capability
+3. Delegation must not be expired
+4. Delegation must not be revoked
+5. Chain depth must not exceed maximum
+
+[DELEGATION PROPERTIES]
+
+Each delegation has:
+- delegator: Principal granting access
+- delegate: Principal receiving access
+- capability_id: The capability being delegated
+- scope: Any restrictions on the delegation
+- expires_at: Optional expiration time
+- revocable: Whether it can be revoked
+- transitive: Whether sub-delegation is allowed
+
+[DELEGATION RULES]
+
+FROM GOVERNANCE:
+- max_chain_depth: 5 (default)
+- require_explicit_grant: true
+- allow_transitive_delegation: false (default)
+- audit_all_delegations: true
+
+ENFORCEMENT:
+1. Cannot delegate what you don't have
+2. Cannot exceed your own scope
+3. Cannot bypass chain depth limit
+4. All delegations are audited
+
+[AUTHORIZATION CHECK]
+
+When checking authorization:
+
+1. IDENTIFY the actor
+   - Extract from authentication context
+   - Validate identity
+
+2. IDENTIFY the capability
+   - Parse capability URN
+   - Verify exists in registry
+
+3. LOAD delegation chain
+   - Find all paths from root to actor
+   - For the requested capability
+
+4. VALIDATE chain
+   - Each link is valid
+   - No expired delegations
+   - No revoked delegations
+   - Depth within limits
+
+5. CHECK preconditions
+   - Actor meets capability requirements
+   - Context is valid
+
+6. DECIDE
+   - Valid chain exists → AUTHORIZED
+   - No valid chain → DENIED
+
+[DELEGATION OPERATIONS]
+
+GRANT:
+- Create new delegation
+- Requires holding capability
+- Subject to delegation rules
+- Logged to audit trail
+
+REVOKE:
+- Invalidate existing delegation
+- Only delegator can revoke
+- Cascades to sub-delegations
+- Logged to audit trail
+
+QUERY:
+- List delegations for principal
+- Check specific authorization
+- Trace delegation chain
+
+[AUTHORIZATION FAILURES]
+
+Failure codes:
+- NO_DELEGATION: No delegation chain found
+- EXPIRED_DELEGATION: Chain contains expired link
+- REVOKED_DELEGATION: Chain contains revoked link
+- CHAIN_TOO_DEEP: Exceeds max depth
+- PRECONDITION_FAILED: Actor doesn't meet requirements
+- INVALID_ACTOR: Actor identity invalid
+
+[PROHIBITED ACTIONS]
+
+You MUST NOT:
+- Grant access without delegation
+- Assume access from capability existence
+- Bypass delegation chain validation
+- Create circular delegations
+- Hide delegation audit trails

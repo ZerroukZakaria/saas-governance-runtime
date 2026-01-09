@@ -1,0 +1,192 @@
+# Capability Registry
+# SaaS Governance Specification v1.0.0
+#
+# GOVERNANCE RULES:
+# - Capabilities are contracts, not code
+# - Only LEAF capabilities may be billable
+# - Capability IDs are immutable once published
+# - This registry is APPEND-ONLY (no deletions, only deprecations)
+
+schema_version: "1.0.0"
+registry_type: capability
+last_updated: "2026-01-09"
+
+# Capability status values:
+# - ACTIVE: Available for use
+# - DEPRECATED: Available but scheduled for removal
+# - SUSPENDED: Temporarily unavailable
+# - REVOKED: Permanently unavailable
+
+capabilities:
+  # ─────────────────────────────────────────────────────────────
+  # PLATFORM COMPOSITE CAPABILITIES (NOT BILLABLE)
+  # ─────────────────────────────────────────────────────────────
+  
+  - id: "urn:saas:capability:platform"
+    name: "Platform Root"
+    description: "Root capability for all platform operations"
+    type: composite
+    status: ACTIVE
+    version: "1.0.0"
+    children:
+      - "urn:saas:capability:platform:core"
+      - "urn:saas:capability:platform:billing"
+      - "urn:saas:capability:platform:admin"
+    billable: false  # COMPOSITE: Cannot be billable
+    
+  - id: "urn:saas:capability:platform:core"
+    name: "Core Platform"
+    description: "Core platform functionality"
+    type: composite
+    status: ACTIVE
+    version: "1.0.0"
+    parent: "urn:saas:capability:platform"
+    children:
+      - "urn:saas:capability:platform:core:read"
+      - "urn:saas:capability:platform:core:write"
+      - "urn:saas:capability:platform:core:delete"
+    billable: false  # COMPOSITE: Cannot be billable
+    
+  - id: "urn:saas:capability:platform:billing"
+    name: "Billing Operations"
+    description: "Billing and metering operations"
+    type: composite
+    status: ACTIVE
+    version: "1.0.0"
+    parent: "urn:saas:capability:platform"
+    children:
+      - "urn:saas:capability:platform:billing:view"
+      - "urn:saas:capability:platform:billing:manage"
+    billable: false  # COMPOSITE: Cannot be billable
+    
+  - id: "urn:saas:capability:platform:admin"
+    name: "Administration"
+    description: "Administrative operations"
+    type: composite
+    status: ACTIVE
+    version: "1.0.0"
+    parent: "urn:saas:capability:platform"
+    children:
+      - "urn:saas:capability:platform:admin:users"
+      - "urn:saas:capability:platform:admin:audit"
+    billable: false  # COMPOSITE: Cannot be billable
+
+  # ─────────────────────────────────────────────────────────────
+  # LEAF CAPABILITIES (MAY BE BILLABLE)
+  # ─────────────────────────────────────────────────────────────
+  
+  - id: "urn:saas:capability:platform:core:read"
+    name: "Read Data"
+    description: "Read platform data"
+    type: leaf
+    status: ACTIVE
+    version: "1.0.0"
+    parent: "urn:saas:capability:platform:core"
+    billable: true
+    billing_ref: "meter:core:read"
+    preconditions:
+      - "actor.authenticated == true"
+    postconditions:
+      - "audit.log.created == true"
+      
+  - id: "urn:saas:capability:platform:core:write"
+    name: "Write Data"
+    description: "Write platform data"
+    type: leaf
+    status: ACTIVE
+    version: "1.0.0"
+    parent: "urn:saas:capability:platform:core"
+    billable: true
+    billing_ref: "meter:core:write"
+    preconditions:
+      - "actor.authenticated == true"
+      - "actor.email_verified == true"
+    postconditions:
+      - "audit.log.created == true"
+      - "data.version.incremented == true"
+      
+  - id: "urn:saas:capability:platform:core:delete"
+    name: "Delete Data"
+    description: "Delete platform data"
+    type: leaf
+    status: ACTIVE
+    version: "1.0.0"
+    parent: "urn:saas:capability:platform:core"
+    billable: false  # Deletions not billed
+    preconditions:
+      - "actor.authenticated == true"
+      - "actor.role in ['admin', 'owner']"
+    postconditions:
+      - "audit.log.created == true"
+      - "data.soft_deleted == true"
+      
+  - id: "urn:saas:capability:platform:billing:view"
+    name: "View Billing"
+    description: "View billing information and invoices"
+    type: leaf
+    status: ACTIVE
+    version: "1.0.0"
+    parent: "urn:saas:capability:platform:billing"
+    billable: false  # Viewing billing is free
+    preconditions:
+      - "actor.authenticated == true"
+      
+  - id: "urn:saas:capability:platform:billing:manage"
+    name: "Manage Billing"
+    description: "Manage billing settings and payment methods"
+    type: leaf
+    status: ACTIVE
+    version: "1.0.0"
+    parent: "urn:saas:capability:platform:billing"
+    billable: false
+    preconditions:
+      - "actor.authenticated == true"
+      - "actor.role in ['billing_admin', 'owner']"
+      
+  - id: "urn:saas:capability:platform:admin:users"
+    name: "User Administration"
+    description: "Manage users and their capabilities"
+    type: leaf
+    status: ACTIVE
+    version: "1.0.0"
+    parent: "urn:saas:capability:platform:admin"
+    billable: true
+    billing_ref: "meter:admin:users"
+    preconditions:
+      - "actor.authenticated == true"
+      - "actor.role == 'admin'"
+      
+  - id: "urn:saas:capability:platform:admin:audit"
+    name: "Audit Access"
+    description: "Access audit logs and compliance reports"
+    type: leaf
+    status: ACTIVE
+    version: "1.0.0"
+    parent: "urn:saas:capability:platform:admin"
+    billable: true
+    billing_ref: "meter:admin:audit"
+    preconditions:
+      - "actor.authenticated == true"
+      - "actor.role in ['admin', 'auditor']"
+
+# ─────────────────────────────────────────────────────────────
+# DELEGATION RULES
+# ─────────────────────────────────────────────────────────────
+
+delegation_rules:
+  max_chain_depth: 5
+  require_explicit_grant: true
+  allow_transitive_delegation: false
+  audit_all_delegations: true
+  
+# ─────────────────────────────────────────────────────────────
+# VALIDATION RULES
+# ─────────────────────────────────────────────────────────────
+
+validation:
+  # Ensure only leaf capabilities are billable
+  billable_leaf_only: true
+  # Require parent reference for non-root capabilities
+  require_parent_ref: true
+  # Enforce URN format for capability IDs
+  id_format: "urn:saas:capability:*"

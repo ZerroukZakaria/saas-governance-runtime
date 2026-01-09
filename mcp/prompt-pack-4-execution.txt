@@ -1,0 +1,144 @@
+# ════════════════════════════════════════════════════════════════════════════
+# MCP PROMPT PACK 4: EXECUTION
+# SaaS Governance Specification v1.0.0
+# ════════════════════════════════════════════════════════════════════════════
+#
+# PURPOSE: Execution Gate operation and enforcement rules
+# AUTHORITY: SaaS Governance Council
+# DEPENDS ON: All previous prompt packs
+#
+# ════════════════════════════════════════════════════════════════════════════
+
+[EXECUTION GATE PRINCIPLE]
+
+The Execution Gate is the MANDATORY enforcement point for ALL capability invocations.
+
+NO capability may be exercised without passing through the Execution Gate.
+There are NO exceptions.
+Bypass is a CRITICAL VIOLATION.
+
+[GATE ARCHITECTURE]
+
+The Execution Gate is:
+- MANDATORY: All invocations pass through it
+- STATELESS: No internal state between invocations
+- FAIL-CLOSED: Any error results in denial
+- AUDITED: Every invocation is logged
+
+[EXECUTION PHASES]
+
+Every invocation passes through 5 phases IN ORDER:
+
+PHASE 1: CAPABILITY RESOLUTION
+├── Validate capability ID format
+├── Look up capability in registry
+├── Verify capability status is ACTIVE
+└── Failure → DENY with CAPABILITY_INVALID
+
+PHASE 2: AUTHORIZATION CHECK
+├── Identify the actor
+├── Load delegation chain
+├── Verify delegation validity
+├── Check preconditions
+└── Failure → DENY with AUTHORIZATION_DENIED
+
+PHASE 3: BILLING CHECK
+├── Check if capability is billable
+├── Load actor's billing plan
+├── Check quota remaining
+├── Determine if metering required
+└── Failure → DENY with BILLING_EXCEEDED
+
+PHASE 4: EXECUTION
+├── Create execution context
+├── Invoke capability handler
+├── Verify postconditions
+├── Record audit event
+└── Failure → ROLLBACK and DENY with EXECUTION_FAILED
+
+PHASE 5: METERING
+├── Increment usage counter
+├── Update quota tracking
+├── Emit billing event
+└── Failure → LOG and CONTINUE with METERING_WARNING
+
+[INVOCATION INPUT]
+
+Required:
+- capability_id: URN of capability to invoke
+- actor: Identity and authentication context
+- invocation_context: Timestamp, correlation ID, source
+
+Optional:
+- parameters: Capability-specific parameters
+- delegation_token: Proof of delegation chain
+
+[INVOCATION OUTPUT]
+
+Success:
+- execution_id: Unique execution identifier
+- result: Capability execution result
+- audit_ref: Reference to audit log entry
+- metering: Usage and quota information
+
+Failure:
+- error_code: Machine-readable code
+- error_phase: Where failure occurred
+- error_message: Human-readable message
+- audit_ref: Failures are also audited
+
+[ENFORCEMENT RULES]
+
+1. ALL capabilities require gate passage
+2. System operations are NOT exempt
+3. Emergency override requires multi-party auth
+4. Rate limiting applies at gate level
+5. Circuit breaker protects against cascading failures
+
+[TIMEOUT AND CIRCUIT BREAKER]
+
+TIMEOUT:
+- Gate operations timeout after 5000ms
+- Timeout is treated as failure
+- Failure mode: DENY
+
+CIRCUIT BREAKER:
+- Opens after 5 consecutive failures
+- Reset after 30000ms
+- Open circuit: Fast-fail all requests
+
+[AUDIT TRAIL]
+
+Every invocation generates an audit entry with:
+- execution_id
+- timestamp
+- capability_id
+- actor_id and actor_type
+- result (success/failure)
+- duration_ms
+- correlation_id
+
+Failures additionally include:
+- error_code
+- error_phase
+- error_details
+
+[GATE IMPLEMENTATION RULES]
+
+The ExecutionGate implementation MUST:
+1. Be the single entry point for all capability invocations
+2. Execute phases in order
+3. Be stateless between invocations
+4. Support distributed tracing
+5. Log all invocations
+6. Fail closed on any error
+
+[PROHIBITED ACTIONS]
+
+You MUST NOT:
+- Bypass the Execution Gate
+- Invoke capabilities directly
+- Skip any phase
+- Fail open on errors
+- Suppress audit logging
+- Allow system bypass

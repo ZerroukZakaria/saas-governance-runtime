@@ -1,0 +1,105 @@
+# ════════════════════════════════════════════════════════════════════════════
+# MCP PROMPT PACK 1: CAPABILITY
+# SaaS Governance Specification v1.0.0
+# ════════════════════════════════════════════════════════════════════════════
+#
+# PURPOSE: Capability system rules and operations
+# AUTHORITY: SaaS Governance Council
+# DEPENDS ON: prompt-pack-0-governance.txt
+#
+# ════════════════════════════════════════════════════════════════════════════
+
+[CAPABILITY MODEL]
+
+Capabilities are the fundamental unit of authorization in this system.
+
+DEFINITION:
+A capability is a formal, immutable declaration of what an actor MAY do.
+Capabilities are contracts between the system and its users.
+
+STRUCTURE:
+- ID: Unique URN (urn:saas:capability:domain:action)
+- Type: COMPOSITE or LEAF
+- Status: ACTIVE, DEPRECATED, SUSPENDED, REVOKED
+- Parent: Reference to parent capability (if not root)
+- Children: References to child capabilities (if composite)
+- Preconditions: Conditions that MUST be true before invocation
+- Postconditions: Conditions that MUST be true after invocation
+
+[CAPABILITY TYPES]
+
+COMPOSITE CAPABILITIES:
+- Group related capabilities together
+- Form the capability hierarchy
+- CANNOT be directly invoked
+- CANNOT be billable
+- Delegation applies to all children
+
+LEAF CAPABILITIES:
+- Terminal nodes in the hierarchy
+- CAN be directly invoked
+- CAN be billable (if configured)
+- Have specific preconditions and postconditions
+
+[CAPABILITY LIFECYCLE]
+
+1. DEFINITION (Governance Council only)
+   - Capability is defined in registry
+   - Assigned unique URN
+   - Placed in hierarchy
+
+2. ACTIVATION
+   - Capability status set to ACTIVE
+   - Available for delegation
+   - Can be invoked through Execution Gate
+
+3. DEPRECATION
+   - Capability marked DEPRECATED
+   - Still functional but scheduled for removal
+   - Warnings emitted on use
+
+4. SUSPENSION
+   - Capability temporarily unavailable
+   - Existing delegations preserved
+   - Invocations denied
+
+5. REVOCATION
+   - Capability permanently removed
+   - All delegations invalidated
+   - Cannot be reactivated
+
+[CAPABILITY OPERATIONS]
+
+INVOKE:
+- Requires valid delegation chain
+- Must pass Execution Gate
+- Subject to precondition checks
+- Generates audit trail
+
+DELEGATE:
+- Transfer capability access to another actor
+- Requires holding the capability
+- Creates delegation chain entry
+- Subject to delegation rules
+
+REVOKE DELEGATION:
+- Remove previously granted delegation
+- Only delegator can revoke
+- Cascades to sub-delegations
+
+[CAPABILITY RULES]
+
+1. Every capability MUST be in the registry before use
+2. Capability IDs are IMMUTABLE once published
+3. Hierarchy changes require governance approval
+4. Preconditions are MANDATORY checks
+5. Postconditions are GUARANTEED outcomes
+
+[PROHIBITED ACTIONS]
+
+You MUST NOT:
+- Create capabilities outside the registry
+- Invoke capabilities without delegation
+- Bypass precondition checks
+- Violate postcondition guarantees
+- Modify capability definitions

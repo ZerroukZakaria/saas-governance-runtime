@@ -1,0 +1,175 @@
+# Billing Registry
+# SaaS Governance Specification v1.0.0
+#
+# GOVERNANCE RULES:
+# - Billing is orthogonal to permissions
+# - Only LEAF capabilities may be billed
+# - Billing status does not grant access
+# - All metering must be auditable
+
+schema_version: "1.0.0"
+registry_type: billing
+last_updated: "2026-01-09"
+
+# ─────────────────────────────────────────────────────────────
+# BILLING PLANS
+# ─────────────────────────────────────────────────────────────
+
+plans:
+  - id: "plan:free"
+    name: "Free Tier"
+    description: "Free tier with limited capabilities"
+    status: ACTIVE
+    version: "1.0.0"
+    pricing:
+      model: free
+      base_amount: 0
+      currency: USD
+    limits:
+      monthly_api_calls: 1000
+      storage_gb: 1
+      users: 3
+    included_meters:
+      - meter_id: "meter:core:read"
+        quota: 500
+        period: monthly
+      - meter_id: "meter:core:write"
+        quota: 100
+        period: monthly
+        
+  - id: "plan:professional"
+    name: "Professional"
+    description: "Professional tier for growing teams"
+    status: ACTIVE
+    version: "1.0.0"
+    pricing:
+      model: subscription
+      base_amount: 49.00
+      currency: USD
+      billing_period: monthly
+    limits:
+      monthly_api_calls: 50000
+      storage_gb: 50
+      users: 25
+    included_meters:
+      - meter_id: "meter:core:read"
+        quota: 25000
+        period: monthly
+      - meter_id: "meter:core:write"
+        quota: 10000
+        period: monthly
+      - meter_id: "meter:admin:users"
+        quota: 100
+        period: monthly
+    overage:
+      enabled: true
+      rates:
+        "meter:core:read": 0.001
+        "meter:core:write": 0.005
+        
+  - id: "plan:enterprise"
+    name: "Enterprise"
+    description: "Enterprise tier with unlimited capabilities"
+    status: ACTIVE
+    version: "1.0.0"
+    pricing:
+      model: custom
+      base_amount: null  # Custom pricing
+      currency: USD
+      billing_period: annual
+    limits:
+      monthly_api_calls: unlimited
+      storage_gb: unlimited
+      users: unlimited
+    included_meters:
+      - meter_id: "*"
+        quota: unlimited
+        period: monthly
+    features:
+      - sla_guarantee: "99.99%"
+      - dedicated_support: true
+      - custom_integrations: true
+
+# ─────────────────────────────────────────────────────────────
+# METERING DEFINITIONS
+# ─────────────────────────────────────────────────────────────
+
+meters:
+  - id: "meter:core:read"
+    name: "Core Read Operations"
+    description: "Metering for read operations"
+    capability_ref: "urn:saas:capability:platform:core:read"
+    unit: operations
+    aggregation: sum
+    reset_period: monthly
+    
+  - id: "meter:core:write"
+    name: "Core Write Operations"
+    description: "Metering for write operations"
+    capability_ref: "urn:saas:capability:platform:core:write"
+    unit: operations
+    aggregation: sum
+    reset_period: monthly
+    
+  - id: "meter:admin:users"
+    name: "User Management Operations"
+    description: "Metering for user administration"
+    capability_ref: "urn:saas:capability:platform:admin:users"
+    unit: operations
+    aggregation: sum
+    reset_period: monthly
+    
+  - id: "meter:admin:audit"
+    name: "Audit Log Access"
+    description: "Metering for audit log queries"
+    capability_ref: "urn:saas:capability:platform:admin:audit"
+    unit: queries
+    aggregation: sum
+    reset_period: monthly
+
+# ─────────────────────────────────────────────────────────────
+# BILLING RULES
+# ─────────────────────────────────────────────────────────────
+
+rules:
+  # Billing is orthogonal to permissions
+  billing_grants_access: false
+  
+  # Permission without billing = unmetered access (if allowed by plan)
+  permission_without_billing: allowed
+  
+  # Billing without permission = denied (billing doesn't grant access)
+  billing_without_permission: denied
+  
+  # Grace period for overage before enforcement
+  overage_grace_period_hours: 24
+  
+  # Action when quota exceeded
+  quota_exceeded_action: throttle  # Options: throttle, block, alert_only
+  
+  # Proration rules
+  proration:
+    upgrades: immediate
+    downgrades: end_of_period
+
+# ─────────────────────────────────────────────────────────────
+# AUDIT REQUIREMENTS
+# ─────────────────────────────────────────────────────────────
+
+audit:
+  log_all_metering_events: true
+  log_billing_changes: true
+  log_quota_breaches: true
+  retention_days: 2555  # 7 years for compliance
+  
+# ─────────────────────────────────────────────────────────────
+# VALIDATION
+# ─────────────────────────────────────────────────────────────
+
+validation:
+  # Ensure meters only reference leaf capabilities
+  meter_leaf_only: true
+  # Validate capability references exist
+  validate_capability_refs: true
+  # Ensure all billable capabilities have meters
+  require_meter_for_billable: true

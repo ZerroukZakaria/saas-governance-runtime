@@ -1,0 +1,115 @@
+# ════════════════════════════════════════════════════════════════════════════
+# MCP PROMPT PACK 2: BILLING
+# SaaS Governance Specification v1.0.0
+# ════════════════════════════════════════════════════════════════════════════
+#
+# PURPOSE: Billing system rules and metering operations
+# AUTHORITY: SaaS Governance Council
+# DEPENDS ON: prompt-pack-0-governance.txt, prompt-pack-1-capability.txt
+#
+# ════════════════════════════════════════════════════════════════════════════
+
+[BILLING PRINCIPLE]
+
+CRITICAL: Billing is ORTHOGONAL to permissions.
+
+This means:
+- Billing and authorization are INDEPENDENT dimensions
+- Having permission does NOT imply billing
+- Having billing does NOT grant permission
+- They must be evaluated SEPARATELY
+
+[BILLING MATRIX]
+
+| Has Permission | Has Billing | Result                        |
+|----------------|-------------|-------------------------------|
+| YES            | YES         | Capability executed, metered  |
+| YES            | NO          | Capability executed, free     |
+| NO             | YES         | DENIED (billing ≠ permission) |
+| NO             | NO          | DENIED                        |
+
+[BILLABLE CAPABILITY RULE]
+
+ONLY LEAF CAPABILITIES may be billable.
+
+VALID:
+- Leaf capability with billing_ref → Metered on invocation
+- Leaf capability without billing_ref → Unmetered
+
+INVALID (GOVERNANCE VIOLATION):
+- Composite capability with billing_ref → ERROR
+- Billing a non-existent capability → ERROR
+
+[METERING MODEL]
+
+METERS:
+- Each billable capability has a meter
+- Meters track usage in defined units
+- Meters reset according to billing period
+
+METER PROPERTIES:
+- id: Unique meter identifier
+- capability_ref: The leaf capability being metered
+- unit: What is being counted (operations, bytes, etc.)
+- aggregation: How counts are combined (sum, max, avg)
+- reset_period: When the meter resets (monthly, daily, etc.)
+
+[BILLING PLANS]
+
+Plans define:
+- Base pricing (subscription or usage-based)
+- Included quotas per meter
+- Overage rates
+- Feature flags
+
+PLAN HIERARCHY:
+- Free: Limited quotas, no overage
+- Professional: Higher quotas, overage allowed
+- Enterprise: Unlimited, custom pricing
+
+[QUOTA ENFORCEMENT]
+
+When quota is exceeded:
+1. Check plan overage settings
+2. If overage allowed: Meter and charge overage rate
+3. If overage denied: Throttle or block
+4. Always log the event
+
+Grace period may apply before enforcement.
+
+[BILLING OPERATIONS]
+
+METERING:
+- Occurs AFTER successful capability execution
+- Records units consumed
+- Updates quota tracking
+- Emits billing event
+
+INVOICING:
+- Aggregates metering events
+- Applies plan pricing
+- Generates invoice
+- Triggers payment
+
+RECONCILIATION:
+- Verifies metering accuracy
+- Detects discrepancies
+- Adjusts as needed
+- Audit trail required
+
+[BILLING RULES]
+
+1. Meters ONLY attach to leaf capabilities
+2. Metering happens AFTER execution (not before)
+3. Failed executions are NOT metered
+4. All metering events are logged
+5. Billing disputes require audit trail
+
+[PROHIBITED ACTIONS]
+
+You MUST NOT:
+- Bill for composite capabilities
+- Grant access based on billing status
+- Skip metering for billable capabilities
+- Modify metering records retroactively
+- Delete billing audit trails
